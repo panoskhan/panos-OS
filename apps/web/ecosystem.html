@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PANOS OS · Ecosystem Intelligence</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#090d19;color:#e6edff;--muted:#a6b3cf;--line:#273149;--accent:#b7a1ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0%,#1c1731 0%,#090d19 55%)}header,main{max-width:1240px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line)}h1{font-size:clamp(28px,5vw,42px);margin:8px 0}h2{font-size:20px;margin:0 0 16px}.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}p,.muted,small{color:var(--muted);line-height:1.6}a{color:#b8d2ff}button{background:#7960c5;border:1px solid #9274eb;color:white;border-radius:9px;padding:11px 16px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0}.stat,section{background:linear-gradient(135deg,#141c2e,#101625);border:1px solid var(--line);border-radius:14px;padding:20px}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:30px;margin-top:8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.bar-row{display:grid;grid-template-columns:100px 1fr 42px;gap:10px;align-items:center;margin:10px 0;font-size:13px}.bar{height:8px;background:#222c43;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:#a78bfa}.repo{padding:14px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:8px}.repo strong{display:block}.repo .numbers{color:var(--muted);font-size:12px;text-align:right}.notice{padding:14px;border:1px solid var(--line);border-radius:10px;margin:16px 0;color:var(--muted)}.warning{border-color:#876a42;background:#2c2418;color:#f5d9a8}.table{max-height:620px;overflow:auto}.footer{margin:28px 0;color:var(--muted);font-size:12px}.pill{display:inline-block;border:1px solid #44536d;border-radius:20px;padding:3px 9px;font-size:11px;color:#c5d0e4}@media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}@media(max-width:480px){header{align-items:flex-start;flex-direction:column;padding:20px}.stats{gap:8px}.stat{padding:14px}.stat strong{font-size:24px}main{padding:16px}}
+</style></head><body>
+<header><div><div class="eyebrow">PANOS OS · Owner analytics</div><h1>Ecosystem intelligence</h1><p>Evidence-backed visibility into your public GitHub footprint and its growth over time.</p></div><div><button id="refresh">Refresh from GitHub</button><p><a href="/owner">← Back to owner workspace</a></p></div></header>
+<main>
+<div id="status" class="notice" role="status">Loading the latest saved snapshot…</div>
+<div class="stats">
+<div class="stat"><span>Public repositories</span><strong id="repos">—</strong></div>
+<div class="stat"><span>Stars across repositories</span><strong id="stars">—</strong></div>
+<div class="stat"><span>Forks across repositories</span><strong id="forks">—</strong></div>
+<div class="stat"><span>Watchers across repositories</span><strong id="watchers">—</strong></div>
+</div>
+<div class="grid">
+<section><h2>Repository portfolio</h2><div id="portfolio" class="muted">No snapshot yet.</div></section>
+<section><h2>Languages by repository</h2><div id="languages" class="muted">No language data yet.</div></section>
+</div>
+<section><h2>Most-starred public repositories</h2><div id="repositories" class="table muted">No repository data yet.</div></section>
+<section style="margin-top:16px"><h2>Historical snapshots</h2><p class="muted">One snapshot per UTC day, retained for up to 90 days. Daily values are collection-time observations, not live counters.</p><div id="history" class="muted">No history yet.</div></section>
+<section style="margin-top:16px"><h2>Data coverage &amp; interpretation</h2><div id="coverage" class="muted">No collection has run yet.</div><p class="muted">This first release measures public repository metadata only. It does not measure unique users, downloads, active installations, private repositories, API uptime, revenue, or customer adoption. Stars, forks and watchers are cumulative GitHub counters; they are not people or proof of product usage.</p></section>
+<div class="footer">Source: GitHub REST API · Read-only collection · Stored in the service data directory · No GitHub token required for public repository metadata.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n||0).toLocaleString();
+function node(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el}
+function render(data){
+ const s=data.current,history=data.history||[];
+ if(!s){$('status').textContent='No metrics snapshot exists yet. Select “Refresh from GitHub” to collect public repository metadata.';return}
+ $('status').textContent='Last collected '+new Date(s.capturedAt).toLocaleString()+' · '+s.source+' · '+(s.rateLimit.remaining===null?'Rate-limit status unavailable':s.rateLimit.remaining+' API requests remaining');
+ $('repos').textContent=fmt(s.repositoryCount);$('stars').textContent=fmt(s.stars);$('forks').textContent=fmt(s.forks);$('watchers').textContent=fmt(s.watchers);
+ $('portfolio').replaceChildren();
+ for(const [label,value] of [['Original repositories',s.originalRepositoryCount],['Forked repositories',s.forkRepositoryCount],['Open issues (sum)',s.openIssues],['Account',s.account]]){const row=node('p',label+': '+(typeof value==='number'?fmt(value):value));$('portfolio').append(row)}
+ $('languages').replaceChildren();
+ const max=Math.max(1,...s.languages.map(x=>x.repositories));
+ for(const item of s.languages.slice(0,12)){const row=node('div',undefined,'bar-row'),label=node('span',item.name),bar=node('div',undefined,'bar'),fill=node('i'),count=node('span',fmt(item.repositories));fill.style.width=(item.repositories/max*100)+'%';bar.append(fill);row.append(label,bar,count);$('languages').append(row)}
+ $('repositories').replaceChildren();
+ for(const repo of s.repositories.slice(0,25)){const row=node('div',undefined,'repo'),left=node('div'),link=node('a',repo.fullName),desc=node('small',repo.description||'No description');link.href=repo.url;link.target='_blank';link.rel='noopener noreferrer';const meta=node('div',fmt(repo.stars)+' ★ · '+fmt(repo.forks)+' forks', 'numbers');left.append(link,desc);row.append(left,meta);$('repositories').append(row)}
+ $('history').replaceChildren();
+ if(!history.length)$('history').textContent='No historical snapshots.';
+ for(const item of [...history].reverse()){const row=node('p',new Date(item.capturedAt).toLocaleDateString()+' · '+fmt(item.repositoryCount)+' repositories · '+fmt(item.stars)+' stars · '+fmt(item.forks)+' forks');$('history').append(row)}
+ $('coverage').replaceChildren();
+ const badge=node('span',s.coverage.complete?'COMPLETE PUBLIC REPOSITORY LIST':'PARTIAL COLLECTION','pill');
+ const note=node('p',s.coverage.note);
+ const info=node('p','Pages fetched: '+s.coverage.pagesFetched+' · Public repositories only · Private repositories excluded');
+ $('coverage').append(badge,note,info);
+ if(!s.coverage.complete)$('coverage').classList.add('warning');else $('coverage').classList.remove('warning');
+}
+async function load(){const r=await fetch('/owner-api/ecosystem');const data=await r.json();if(!r.ok)throw new Error(data.error||'Could not load metrics');render(data)}
+$('refresh').onclick=async()=>{const b=$('refresh');b.disabled=true;$('status').textContent='Collecting public repository metadata from GitHub…';try{const r=await fetch('/owner-api/ecosystem',{method:'POST'});const data=await r.json();if(!r.ok)throw new Error(data.error||'GitHub collection failed');render({current:data,history:[...(await (await fetch('/owner-api/ecosystem')).json()).history]});$('status').textContent='Snapshot saved · '+new Date(data.capturedAt).toLocaleString()}catch(e){$('status').textContent=e.message+' Existing snapshot, if any, remains unchanged.';$('status').classList.add('warning')}finally{b.disabled=false}};
+load().catch(e=>{$('status').textContent=e.message;$('status').classList.add('warning')});
+</script></body></html>
