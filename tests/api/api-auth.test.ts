@@ -52,7 +52,7 @@ test("explicit reader and operator roles are enforced by the HTTP API", async ()
     const created = await createTask(base, GITHUB_GOAL, operator);
     await orchestrator.whenSettled(created.task.id);
     assert.equal((await post(`${base}/v1/tasks/${created.task.id}/approve`, operator, {})).status, 403);
-    assert.equal((await post(`${base}/v1/tasks/${created.task.id}/cancel`, operator, {})).status, 200);
+    assert.equal((await post(`${base}/v1/tasks/${created.task.id}/cancel`, operator, {})).status, 403);
     assert.equal((await post(`${base}/v1/settings`, operator, { nvidiaApiKey: "ignored" })).status, 403);
 
     assert.equal((await post(`${base}/v1/tasks`, as("owner-secret"), { goal: ANALYSIS_GOAL })).status, 201);
