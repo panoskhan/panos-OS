@@ -3,7 +3,7 @@ import { OwnerError, OwnerWorkspace } from "./index";
 import type { TaskStore } from "../../orchestrator/src/task-store";
 import type { EcosystemMetrics } from "../../ecosystem/src/index";
 
-export async function ownerRoute(req: IncomingMessage, res: ServerResponse, workspace: OwnerWorkspace, tasks: TaskStore, ecosystem: EcosystemMetrics) {
+export async function ownerRoute(req: IncomingMessage, res: ServerResponse, workspace: OwnerWorkspace, tasks: TaskStore, ecosystem?: EcosystemMetrics) {
   const path = new URL(req.url ?? "/", "http://owner").pathname;
   const method = req.method;
   const send = (status: number, body: unknown) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
@@ -21,8 +21,8 @@ export async function ownerRoute(req: IncomingMessage, res: ServerResponse, work
   };
   try {
     if (path === "/owner-api/overview" && method === "GET") return send(200, { ...workspace.overview(), readiness: workspace.readiness(), tasks: tasks.all().map(t => t.report) });
-    if (path === "/owner-api/ecosystem" && method === "GET") return send(200, ecosystem.read());
-    if (path === "/owner-api/ecosystem" && method === "POST") return send(200, await ecosystem.refresh());
+    if (path === "/owner-api/ecosystem" && method === "GET") return ecosystem ? send(200, ecosystem.read()) : send(503, { error: "Ecosystem metrics are not configured." });
+    if (path === "/owner-api/ecosystem" && method === "POST") return ecosystem ? send(200, await ecosystem.refresh()) : send(503, { error: "Ecosystem metrics are not configured." });
     if (path === "/owner-api/model" && method === "PUT") return send(200, workspace.configure(await body()));
     if (path === "/owner-api/model/test" && method === "POST") return send(200, await workspace.testConnection());
     if (path === "/owner-api/backup" && method === "POST") return send(200, workspace.restore(await body()));
