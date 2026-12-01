@@ -9,7 +9,7 @@ function repo(name: string, overrides: Record<string, unknown> = {}) {
   return {
     name, full_name: `panoskhan/${name}`, html_url: `https://github.com/panoskhan/${name}`,
     description: null, stargazers_count: 10, forks_count: 2, watchers_count: 3,
-    open_issues_count: 1, language: "TypeScript", fork: false, archived: false,
+    open_issues_count: 1, watchers_count: 10, subscribers_count: 4, language: "TypeScript", fork: false, archived: false,
     created_at: "2025-01-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
     pushed_at: "2026-12-01T00:00:00Z", default_branch: "main", license: { spdx_id: "MIT" },
     ...overrides
@@ -28,6 +28,7 @@ test("collects public owned repositories, aggregates evidence and persists a dai
     assert.equal(snapshot.forkRepositoryCount, 1);
     assert.equal(snapshot.stars, 15);
     assert.equal(snapshot.forks, 4);
+    assert.equal(snapshot.watchSubscriptions, 8);
     assert.equal(snapshot.coverage.complete, true);
     assert.equal(metrics.read().history.length, 1);
     assert.equal(new EcosystemMetrics(directory).read().current?.repositoryCount, 2);
