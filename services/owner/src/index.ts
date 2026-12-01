@@ -71,7 +71,8 @@ export class OwnerWorkspace {
   private save() {
     const temporary = this.file + ".tmp";
     const persisted = structuredClone(this.state);
-    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);\n    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
+    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);
+    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
     renameSync(temporary, this.file);
   }
   private resetDay() {
