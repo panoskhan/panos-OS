@@ -8,8 +8,8 @@ import { EcosystemMetrics, EcosystemMetricsError } from "../../services/ecosyste
 function repo(name: string, overrides: Record<string, unknown> = {}) {
   return {
     name, full_name: `panoskhan/${name}`, html_url: `https://github.com/panoskhan/${name}`,
-    description: null, stargazers_count: 10, forks_count: 2, watchers_count: 3,
-    open_issues_count: 1, watchers_count: 10, subscribers_count: 4, language: "TypeScript", fork: false, archived: false,
+    description: null, stargazers_count: 10, forks_count: 2, watchers_count: 10,
+    open_issues_count: 1, subscribers_count: 4, language: "TypeScript", fork: false, archived: false,
     created_at: "2025-01-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
     pushed_at: "2026-12-01T00:00:00Z", default_branch: "main", license: { spdx_id: "MIT" },
     ...overrides
