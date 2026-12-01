@@ -67,7 +67,7 @@ export class ApiKeyAuth {
       if (!name || !key || (separator !== -1 && (!roleText || !ROLES.has(role)))) {
         throw new AuthConfigError(`KHAN_API_KEYS entry ${position} must look like name:key or name@role:key`);
       }
-      if (/\\s/.test(key)) throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the key must not contain spaces`);
+      if (/\s/.test(key)) throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the key must not contain spaces`);
       if (!NAME_PATTERN.test(name)) {
         throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the name must start with a letter or digit and use only letters, digits, '_' , '.' and '-' (up to 64 characters)`);
       }
