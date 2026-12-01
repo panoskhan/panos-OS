@@ -117,23 +117,29 @@ python jarvis_bridge.py --listen  # one utterance per line on stdin
 
 API-key authentication, **off by default** for local development.
 
-- **Turn it on:** set `KHAN_API_KEYS` to comma-separated `name:key` pairs, for example
-  `KHAN_API_KEYS=admin:secret123,ops:another-key`. A key may contain colons but not spaces.
+- **Configure keys:** `KHAN_API_KEYS` accepts comma-separated `name:key` (legacy, admin role) or
+  `name:role:key` entries. Example:
+  `KHAN_API_KEYS=owner:admin:replace-with-secret,automation:operator:replace-with-secret,reporting:reader:replace-with-secret`.
+  Roles are `admin`, `operator`, and `reader`. Keys may contain colons; whitespace is not allowed.
 - **Use it:** send `Authorization: Bearer <key>` on every request.
+- **Roles:** `admin` can use every API route. `operator` can create tasks and cancel them, and can read data; it
+  cannot approve/reject tasks, change model settings, or administer background resources. `reader` can only use
+  read-only routes. Privileged JARVIS voice commands are admin-only. Existing `name:key` entries retain admin
+  access for backward compatibility; explicitly assign least-privilege roles to new keys.
 - **Open endpoints:** `GET /health` and `GET /v1/status` never need a key (they must always answer). CORS preflights
   need none either.
-- **Refused:** a missing or wrong key gets `401` with exactly `{"error":"unauthorized"}`. Unknown paths get `401` too, so
-  a caller without a key cannot tell what exists.
-- **Event stream:** a browser's `EventSource` cannot set headers, so `GET /v1/tasks/:id/events` (and only that
-  endpoint) also accepts the key as `?token=<key>`. Everywhere else the key in the URL is ignored.
-- **The actor:** the key's name is recorded in the audit log as the actor for creating, approving, rejecting and
-  cancelling a task, and on refused attempts. The orchestrator's own decisions are `system`; with auth off, requests
-  are `anonymous`. The names `system` and `anonymous` are reserved and cannot be used for a key.
-- **Web UI:** reads `VITE_API_KEY` and sends it as the Bearer header, and as `?token=` on the event stream.
-- **A malformed `KHAN_API_KEYS` stops the server from starting** (it never silently runs without auth), and errors never
-  print a key. Keys are compared as SHA-256 digests in constant time.
-
-**Every valid key has full access.** The name is a label, not a role: a key called `readonly` is not read-only.
+- **Refused:** missing or wrong credentials receive `401`; a valid key without permission receives `403`. Unknown
+  paths still require authentication, so callers without a key cannot enumerate routes.
+- **Event stream:** a browser's `EventSource` cannot set headers, so `GET /v1/tasks/:id/events` still accepts the
+  configured API key as `?token=<key>`. Treat this as a compatibility limitation: URLs can appear in browser history,
+  proxy logs and monitoring. Do not expose this API publicly until short-lived scoped event tickets replace API keys
+  in URLs.
+- **The actor:** the key's name is recorded in the audit log as the actor. The orchestrator's own decisions are
+  `system`; with auth off, requests are `anonymous`. The names `system` and `anonymous` are reserved.
+- **Browser builds:** never put a production API secret in `VITE_API_KEY`; Vite embeds `VITE_*` values in public
+  browser assets. Use the hosted site's server-side authentication instead.
+- **Key handling:** malformed configuration stops startup; errors never print a key. Keys are compared as SHA-256
+  digests in constant time. Rotation still requires replacing configuration and restarting the API.
 
 ## Rate limiting
 
@@ -189,7 +195,7 @@ uses it yet, which never counts as degraded).
 |---|---|---|
 | `API_PORT` | API port | `3001` |
 | `API_CORS_ORIGINS` | Browser origins allowed to call the API (comma-separated) | the Vite dev server |
-| `KHAN_API_KEYS` | `name:key` pairs; unset means auth is off | unset |
+| `KHAN_API_KEYS` | `name:key` (legacy admin) or `name:role:key` API credentials; unset means auth is off | unset |
 | `KHAN_RATE_LIMIT_TASKS` / `_READ` / `_AUDIT` | Requests per minute; `0` disables | `10` / `60` / `20` |
 | `KHAN_AUDIT_FILE` | Audit log path | `data/audit.jsonl` |
 | `KHAN_TASKS_FILE` | Where tasks are kept between restarts | `data/tasks.json` |
