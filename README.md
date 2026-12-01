@@ -199,7 +199,7 @@ uses it yet, which never counts as degraded).
 | `KHAN_RATE_LIMIT_TASKS` / `_READ` / `_AUDIT` | Requests per minute; `0` disables | `10` / `60` / `20` |
 | `KHAN_AUDIT_FILE` | Audit log path | `data/audit.jsonl` |
 | `KHAN_TASKS_FILE` | Where tasks are kept between restarts | `data/tasks.json` |
-| `NVIDIA_API_KEY` | Key for the model endpoint. Put it in `.env` (git-ignored, see `.env.example`), never in chat or in code. Unset means agent steps are stubs | unset |
+| `NVIDIA_API_KEY` | Key for the local API model endpoint. Keep it in a secret environment variable, never in code or chat | unset |\n| `KHAN_CREDENTIALS_KEY` | 32-byte hex key used to AES-256-GCM encrypt the hosted owner workspace provider credential in `owner.json`; keep it outside backups and retain it securely | unset (legacy plaintext storage) |
 | `KHAN_WORKSPACE` / `KHAN_WORKSPACE_DIR` | `off` disables the sandboxed workspace; where workspaces are created | on / `data/workspaces` |
 | `KHAN_MODEL` / `KHAN_MODEL_BASE_URL` / `KHAN_MODEL_TIMEOUT_MS` | Model, OpenAI-compatible endpoint, and per-call timeout | `google/gemma-4-31b-it` / `https://integrate.api.nvidia.com/v1` / `180000` |
 | `KHAN_STUB_STEP_DELAY_MS` | **Stub timing only:** makes the stub agents wait per step so progress is visible in demos | `0` |
