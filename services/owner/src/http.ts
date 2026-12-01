@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { OwnerError, OwnerWorkspace } from "./index";
 import type { TaskStore } from "../../orchestrator/src/task-store";
-import type { EcosystemMetrics } from "../../ecosystem/src/index";
+import { EcosystemMetricsError, type EcosystemMetrics } from "../../ecosystem/src/index";
 
 export async function ownerRoute(req: IncomingMessage, res: ServerResponse, workspace: OwnerWorkspace, tasks: TaskStore, ecosystem?: EcosystemMetrics) {
   const path = new URL(req.url ?? "/", "http://owner").pathname;
@@ -41,6 +41,7 @@ export async function ownerRoute(req: IncomingMessage, res: ServerResponse, work
     }
     return send(404, { error: "Route not found." });
   } catch (error) {
+    if (error instanceof EcosystemMetricsError) return send(error.status, { error: error.message, retryAt: error.retryAt });
     return send(error instanceof OwnerError ? error.status : 500, { error: error instanceof OwnerError ? error.message : "Owner operation failed. Check storage availability." });
   }
 }
