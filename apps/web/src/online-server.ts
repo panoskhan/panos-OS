@@ -12,6 +12,7 @@ import { TaskStore } from "../../../services/orchestrator/src/task-store";
 import { FileTaskPersistence } from "../../../services/orchestrator/src/task-persistence";
 import { createModelCodingHandler } from "../../../agents/coding/src/model-handler";
 import { RateLimiter } from "../../../services/rate-limit/src/index";
+import { EcosystemMetrics } from "../../../services/ecosystem/src/index";
 
 const mime: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -26,6 +27,7 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
   const expected = digest(`panos:${password}`);
   const directory = process.env.KHAN_DATA_DIR ?? dirname(process.env.KHAN_AUDIT_FILE ?? "data/audit.jsonl");
   const owner = new OwnerWorkspace(directory);
+  const ecosystem = new EcosystemMetrics(directory);
   const tasks = new TaskStore(new FileTaskPersistence(join(directory, "tasks.json")));
   const audit = new AuditLog(new FileAuditSink(process.env.KHAN_AUDIT_FILE ?? join(directory, "audit.jsonl")));
   const realHandler = createModelCodingHandler(owner);
@@ -52,7 +54,7 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
     const header = req.headers.authorization ?? "";
     const credential = header.startsWith("Basic ") ? Buffer.from(header.slice(6), "base64").toString("utf8") : "";
     const authenticated = timingSafeEqual(digest(credential), expected);
-    const ownerPath = pathname === "/owner" || pathname.startsWith("/owner-api/");
+    const ownerPath = pathname === "/owner" || pathname === "/ecosystem" || pathname.startsWith("/owner-api/");
     if (ownerPath && !authenticated) {
       res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Panos OS", charset="UTF-8"' }).end("Owner sign-in: username panos.");
       return;
@@ -90,7 +92,7 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
       return;
     }
     if (pathname.startsWith("/owner-api/")) {
-      void ownerRoute(req, res, owner, tasks);
+      void ownerRoute(req, res, owner, tasks, ecosystem);
       return;
     }
     let visitorApi = api;
