@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelClient, DEFAULT_MODEL, DEFAULT_MODEL_BASE_URL } from "../../model-router/src/client";
@@ -15,6 +15,36 @@ interface OwnerState {
 export class OwnerError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
+function credentialsKeyFromEnv(): Buffer | undefined {
+  const raw = process.env.KHAN_CREDENTIALS_KEY;
+  if (!raw) return undefined;
+  if (!/^[a-fA-F0-9]{64}$/.test(raw)) {
+    throw new Error("KHAN_CREDENTIALS_KEY must be exactly 64 hexadecimal characters (32 random bytes).");
+  }
+  return Buffer.from(raw, "hex");
+}
+
+function encryptCredential(value: string, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return `enc:v1:${iv.toString("base64") }:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+}
+
+function decryptCredential(value: string, key: Buffer): string {
+  const parts = value.split(":");
+  if (parts.length !== 5 || parts[0] !== "enc" || parts[1] !== "v1") {
+    throw new Error("Unsupported encrypted provider credential format in owner storage.");
+  }
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(parts[2], "base64"));
+    decipher.setAuthTag(Buffer.from(parts[3], "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(parts[4], "base64")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new Error("Could not decrypt the provider credential. Check KHAN_CREDENTIALS_KEY; do not delete owner storage.");
+  }
+}
+
 export class OwnerWorkspace {
   private state: OwnerState;
   private readonly file: string;
@@ -31,7 +61,7 @@ export class OwnerWorkspace {
   private day() { return new Date().toISOString().slice(0, 10); }
   private save() {
     const temporary = this.file + ".tmp";
-    writeFileSync(temporary, JSON.stringify(this.state), { mode: 0o600 });
+    const persisted = structuredClone(this.state);\n    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);\n    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
     renameSync(temporary, this.file);
   }
   private resetDay() {
