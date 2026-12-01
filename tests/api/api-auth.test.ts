@@ -42,7 +42,7 @@ const auditEntries = async (base: string, query = "?order=asc&limit=500") =>
 
 
 test("explicit reader and operator roles are enforced by the HTTP API", async () => {
-  const roleKeys = ApiKeyAuth.parse("owner:admin:owner-secret,operator:operator:operator-secret,reader:reader:reader-secret");
+  const roleKeys = ApiKeyAuth.parse("owner@admin:owner-secret,operator@operator:operator-secret,reader@reader:reader-secret");
   await withApi(async (base, orchestrator) => {
     const reader = as("reader-secret");
     assert.equal((await fetch(`${base}/v1/audit`, { headers: reader })).status, 200);
