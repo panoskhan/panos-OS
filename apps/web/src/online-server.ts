@@ -87,8 +87,9 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
         if (new URL(req.headers.origin).host !== req.headers.host) { res.writeHead(403).end(); return; }
       } catch { res.writeHead(403).end(); return; }
     }
-    if (pathname === "/owner" && req.method === "GET") {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(readFileSync(join(__dirname, "../owner.html")));
+    if ((pathname === "/owner" || pathname === "/ecosystem") && req.method === "GET") {
+      const page = pathname === "/ecosystem" ? "ecosystem.html" : "owner.html";
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(readFileSync(join(__dirname, "..", page)));
       return;
     }
     if (pathname.startsWith("/owner-api/")) {
