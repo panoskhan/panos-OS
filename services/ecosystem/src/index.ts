@@ -8,7 +8,6 @@ export interface EcosystemRepository {
   description: string | null;
   stars: number;
   forks: number;
-  watchSubscriptions: number;
   openIssues: number;
   language: string | null;
   isFork: boolean;
@@ -56,7 +55,6 @@ interface GitHubRepository {
   stargazers_count: number;
   forks_count: number;
   watchers_count: number;
-  subscribers_count: number;
   open_issues_count: number;
   language: string | null;
   fork: boolean;
@@ -69,7 +67,8 @@ interface GitHubRepository {
 }
 
 const EMPTY: StoredMetrics = { version: 1, current: null, history: [] };
-const MAX_HISTORY = 90;
+const MAX_HISTORY_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
 
@@ -93,23 +92,35 @@ export class EcosystemMetrics {
     try {
       const parsed = JSON.parse(readFileSync(this.file, "utf8")) as StoredMetrics;
       this.state = parsed?.version === 1 && Array.isArray(parsed.history) ? parsed : structuredClone(EMPTY);
+      this.state.history = this.withinRetention(this.state.history, Date.now());
     } catch {
       this.state = structuredClone(EMPTY);
     }
   }
 
+  private withinRetention(history: EcosystemSnapshot[], referenceTime: number) {
+    const cutoff = referenceTime - MAX_HISTORY_DAYS * DAY_MS;
+    return history.filter(item => {
+      const captured = Date.parse(item.capturedAt);
+      return Number.isFinite(captured) && captured >= cutoff && captured <= referenceTime;
+    });
+  }
+
   read() {
+    this.state.history = this.withinRetention(this.state.history, Date.now());
     return { current: this.state.current, history: [...this.state.history], lastUpdatedAt: this.state.current?.capturedAt ?? null };
   }
 
   private save(snapshot: EcosystemSnapshot) {
     const day = snapshot.capturedAt.slice(0, 10);
-    const history = this.state.history.filter(item => item.capturedAt.slice(0, 10) !== day);
+    const capturedAt = Date.parse(snapshot.capturedAt);
+    const history = this.withinRetention(this.state.history, capturedAt).filter(item => item.capturedAt.slice(0, 10) !== day);
     history.push(snapshot);
-    this.state = { version: 1, current: snapshot, history: history.slice(-MAX_HISTORY) };
+    const nextState: StoredMetrics = { version: 1, current: snapshot, history };
     const temporary = this.file + ".tmp";
-    writeFileSync(temporary, JSON.stringify(this.state), { mode: 0o600 });
+    writeFileSync(temporary, JSON.stringify(nextState), { mode: 0o600 });
     renameSync(temporary, this.file);
+    this.state = nextState;
   }
 
   async refresh(): Promise<EcosystemSnapshot> {
@@ -153,7 +164,7 @@ export class EcosystemMetrics {
         repositories.push({
           name: repo.name, fullName: repo.full_name, url: repo.html_url, description: repo.description,
           stars: Number(repo.stargazers_count) || 0, forks: Number(repo.forks_count) || 0,
-          watchSubscriptions: Number(repo.subscribers_count) || 0, openIssues: Number(repo.open_issues_count) || 0,
+          openIssues: Number(repo.open_issues_count) || 0,
           language: repo.language, isFork: Boolean(repo.fork), archived: Boolean(repo.archived),
           createdAt: repo.created_at, updatedAt: repo.updated_at, pushedAt: repo.pushed_at,
           defaultBranch: repo.default_branch, license: repo.license?.spdx_id ?? null
@@ -170,7 +181,6 @@ export class EcosystemMetrics {
       originalRepositoryCount: originals.length, forkRepositoryCount: repositories.length - originals.length,
       stars: repositories.reduce((sum, repo) => sum + repo.stars, 0),
       forks: repositories.reduce((sum, repo) => sum + repo.forks, 0),
-      watchSubscriptions: repositories.reduce((sum, repo) => sum + repo.watchSubscriptions, 0),
       openIssues: repositories.reduce((sum, repo) => sum + repo.openIssues, 0),
       languages: [...languageCounts].map(([name, count]) => ({ name, repositories: count })).sort((a, b) => b.repositories - a.repositories),
       repositories: repositories.sort((a, b) => b.stars - a.stars),
