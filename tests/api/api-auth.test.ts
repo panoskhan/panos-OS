@@ -40,6 +40,25 @@ const post = (url: string, headers: Record<string, string>, body?: unknown) =>
 const auditEntries = async (base: string, query = "?order=asc&limit=500") =>
   ((await (await fetch(`${base}/v1/audit${query}`, { headers: ADMIN })).json()) as AuditResponse).entries;
 
+
+test("explicit reader and operator roles are enforced by the HTTP API", async () => {
+  const roleKeys = ApiKeyAuth.parse("owner:admin:owner-secret,operator:operator:operator-secret,reader:reader:reader-secret");
+  await withApi(async (base, orchestrator) => {
+    const reader = as("reader-secret");
+    assert.equal((await fetch(`${base}/v1/audit`, { headers: reader })).status, 200);
+    assert.equal((await post(`${base}/v1/tasks`, reader, { goal: ANALYSIS_GOAL })).status, 403);
+
+    const operator = as("operator-secret");
+    const created = await createTask(base, GITHUB_GOAL, operator);
+    await orchestrator.whenSettled(created.task.id);
+    assert.equal((await post(`${base}/v1/tasks/${created.task.id}/approve`, operator, {})).status, 403);
+    assert.equal((await post(`${base}/v1/tasks/${created.task.id}/cancel`, operator, {})).status, 200);
+    assert.equal((await post(`${base}/v1/settings`, operator, { nvidiaApiKey: "ignored" })).status, 403);
+
+    assert.equal((await post(`${base}/v1/tasks`, as("owner-secret"), { goal: ANALYSIS_GOAL })).status, 201);
+  }, { auth: roleKeys });
+});
+
 test("/health and /v1/status are open whatever is sent, because they must always answer", async () => {
   await withApi(async (base) => {
     for (const headers of [{}, as("wrong-key"), { authorization: "garbage" }, ADMIN]) {
