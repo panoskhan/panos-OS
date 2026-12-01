@@ -30,7 +30,7 @@ interface KeyEntry {
 
 /**
  * API-key authentication. KHAN_API_KEYS accepts legacy name:key pairs (admin role) and
- * explicit name:role:key pairs. Keys may contain colons but not whitespace.
+ * explicit name@role:key pairs. Keys may contain colons but not whitespace.
  */
 export class ApiKeyAuth {
   private constructor(private readonly keys: readonly KeyEntry[]) {}
@@ -53,16 +53,21 @@ export class ApiKeyAuth {
     entries.forEach((entry, index) => {
       const position = index + 1;
       const colon = entry.indexOf(":");
-      const secondColon = colon < 0 ? -1 : entry.indexOf(":", colon + 1);
-      const name = colon === -1 ? "" : entry.slice(0, colon).trim();
-      const candidateRole = secondColon === -1 ? "" : entry.slice(colon + 1, secondColon).trim();
-      const role = ROLES.has(candidateRole as ApiRole) ? candidateRole as ApiRole : "admin";
-      const key = role === "admin" && candidateRole !== "admin" || secondColon === -1
-        ? (colon === -1 ? "" : entry.slice(colon + 1).trim())
-        : entry.slice(secondColon + 1).trim();
+      const identity = colon === -1 ? "" : entry.slice(0, colon).trim();
+      const key = colon === -1 ? "" : entry.slice(colon + 1).trim();
 
-      if (!name || !key) throw new AuthConfigError(`KHAN_API_KEYS entry ${position} must look like name:key or name:role:key`);
-      if (/\s/.test(key)) throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the key must not contain spaces`);
+      // Legacy name:key is always parsed literally (including colons in the key).
+      // Explicit roles use name@role:key; '@' was never valid in legacy names,
+      // so this form cannot reinterpret an existing credential.
+      const separator = identity.indexOf("@");
+      const name = separator === -1 ? identity : identity.slice(0, separator);
+      const roleText = separator === -1 ? "" : identity.slice(separator + 1);
+      const role = separator === -1 ? "admin" : roleText as ApiRole;
+
+      if (!name || !key || (separator !== -1 && (!roleText || !ROLES.has(role)))) {
+        throw new AuthConfigError(`KHAN_API_KEYS entry ${position} must look like name:key or name@role:key`);
+      }
+      if (/\\s/.test(key)) throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the key must not contain spaces`);
       if (!NAME_PATTERN.test(name)) {
         throw new AuthConfigError(`KHAN_API_KEYS entry ${position}: the name must start with a letter or digit and use only letters, digits, '_' , '.' and '-' (up to 64 characters)`);
       }
@@ -74,7 +79,7 @@ export class ApiKeyAuth {
       seenNames.add(name.toLowerCase());
       seenDigests.add(keyDigest.toString("hex"));
       keys.push({ name, role, digest: keyDigest });
-    });
+    });;
 
     return new ApiKeyAuth(keys);
   }
