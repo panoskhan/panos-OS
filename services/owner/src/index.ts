@@ -28,7 +28,7 @@ function encryptCredential(value: string, key: Buffer): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return `enc:v1:${iv.toString("base64") }:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+  return `enc:v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
 }
 
 function decryptCredential(value: string, key: Buffer): string {
