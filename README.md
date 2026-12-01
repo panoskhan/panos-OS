@@ -122,8 +122,7 @@ API-key authentication, **off by default** for local development.
   `KHAN_API_KEYS=owner:admin:replace-with-secret,automation:operator:replace-with-secret,reporting:reader:replace-with-secret`.
   Roles are `admin`, `operator`, and `reader`. Keys may contain colons; whitespace is not allowed.
 - **Use it:** send `Authorization: Bearer <key>` on every request.
-- **Roles:** `admin` can use every API route. `operator` can create tasks and cancel them, and can read data; it
-  cannot approve/reject tasks, change model settings, or administer background resources. `reader` can only use
+- **Roles:** `admin` can use every API route. `operator` can create tasks and read data; it cannot cancel or approve/reject tasks, change model settings, or administer background resources. `reader` can only use
   read-only routes. Privileged JARVIS voice commands are admin-only. Existing `name:key` entries retain admin
   access for backward compatibility; explicitly assign least-privilege roles to new keys.
 - **Open endpoints:** `GET /health` and `GET /v1/status` never need a key (they must always answer). CORS preflights
