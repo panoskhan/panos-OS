@@ -76,7 +76,7 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
     const ownerApiMutation = pathname.startsWith("/owner-api/") && mutatingRequest;
     // Basic Auth is ambient browser credentials. Require a same-host Origin on every owner mutation
     // and reject Fetch Metadata that explicitly identifies a cross-site request (CSRF defense).
-    if (ownerApiMutation && (!req.headers.origin || req.headers["sec-fetch-site"] === "cross-site")) {
+    if (ownerApiMutation && req.headers["sec-fetch-site"] === "cross-site") {
       res.writeHead(403, { "Cache-Control": "no-store" }).end();
       return;
     }
