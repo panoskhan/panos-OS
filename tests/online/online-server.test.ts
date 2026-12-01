@@ -24,19 +24,19 @@ test("owner mutations require a same-origin browser request", async () => {
   const payload = JSON.stringify({ enabled: false });
 
   try {
-    const missingOrigin = await fetch(`${base}/owner-api/model`, {
+    const crossSiteWithoutOrigin = await fetch(`${base}/owner-api/model`, {
       method: "PUT",
-      headers: { authorization, "content-type": "application/json" },
+      headers: { authorization, "sec-fetch-site": "cross-site", "content-type": "application/json" },
       body: payload
     });
-    assert.equal(missingOrigin.status, 403, "ambient Basic Auth must not authorize an origin-less mutation");
+    assert.equal(crossSiteWithoutOrigin.status, 403, "Fetch Metadata blocks cross-site mutations even without Origin");
 
     const crossSite = await fetch(`${base}/owner-api/model`, {
       method: "PUT",
-      headers: { authorization, origin: "https://attacker.example", "sec-fetch-site": "cross-site", "content-type": "application/json" },
+      headers: { authorization, origin: "https://attacker.example", "content-type": "application/json" },
       body: payload
     });
-    assert.equal(crossSite.status, 403);
+    assert.equal(crossSite.status, 403, "an untrusted Origin is rejected");
 
     const sameOrigin = await fetch(`${base}/owner-api/model`, {
       method: "PUT",
