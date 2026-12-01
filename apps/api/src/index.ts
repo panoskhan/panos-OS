@@ -25,7 +25,7 @@ KhanOrchestrator,
 TaskNotFoundError
 } from "../../../services/orchestrator/src/orchestrator";
 import { AuditLog, DEFAULT_PAGE_LIMIT, FileAuditSink, MAX_PAGE_LIMIT, type AuditQuery } from "../../../services/audit/src/index";
-import { ApiKeyAuth, bearerToken, type Principal } from "../../../services/auth/src/index";
+import { ApiKeyAuth, bearerToken, roleAllows, type Principal } from "../../../services/auth/src/index";
 import {
 RateLimiter,
 classify,
@@ -838,6 +838,12 @@ send(res, 401, { error: "unauthorized" }, { ...headers, "WWW-Authenticate": 'Bea
 return;
 }
 actor = principal.name;
+
+      // Authorization is separate from authentication: a valid key may still lack permission for this action.
+      if (!roleAllows(principal.role, req.method ?? "GET", url.pathname)) {
+        send(res, 403, { error: "forbidden", detail: "This API key role cannot perform this action." }, headers);
+        return;
+      }
 
       // 3. The key's own limit, on top of the client's: one key shared across many addresses is still one caller.
       const byKey = limiter.check(rateClass, `key:${principal.name}`);

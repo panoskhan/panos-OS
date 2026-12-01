@@ -72,7 +72,15 @@ export function createOnlineServer(password: string, root = resolve("apps/web/di
       res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Panos OS", charset="UTF-8"' }).end("Sign in with username panos.");
       return;
     }
-    if (!["GET", "HEAD", "OPTIONS"].includes(req.method ?? "GET") && req.headers.origin) {
+    const mutatingRequest = !["GET", "HEAD", "OPTIONS"].includes(req.method ?? "GET");
+    const ownerApiMutation = pathname.startsWith("/owner-api/") && mutatingRequest;
+    // Basic Auth is ambient browser credentials. Require a same-host Origin on every owner mutation
+    // and reject Fetch Metadata that explicitly identifies a cross-site request (CSRF defense).
+    if (ownerApiMutation && (req.headers["sec-fetch-site"] === "cross-site" || !req.headers.origin)) {
+      res.writeHead(403, { "Cache-Control": "no-store" }).end();
+      return;
+    }
+    if (mutatingRequest && req.headers.origin) {
       try {
         if (new URL(req.headers.origin).host !== req.headers.host) { res.writeHead(403).end(); return; }
       } catch { res.writeHead(403).end(); return; }

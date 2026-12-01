@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ModelClient, DEFAULT_MODEL, DEFAULT_MODEL_BASE_URL } from "../../model-router/src/client";
@@ -15,23 +15,64 @@ interface OwnerState {
 export class OwnerError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
+function credentialsKeyFromEnv(): Buffer | undefined {
+  const raw = process.env.KHAN_CREDENTIALS_KEY;
+  if (!raw) return undefined;
+  if (!/^[a-fA-F0-9]{64}$/.test(raw)) {
+    throw new Error("KHAN_CREDENTIALS_KEY must be exactly 64 hexadecimal characters (32 random bytes).");
+  }
+  return Buffer.from(raw, "hex");
+}
+
+function encryptCredential(value: string, key: Buffer): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return `enc:v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+}
+
+function decryptCredential(value: string, key: Buffer): string {
+  const parts = value.split(":");
+  if (parts.length !== 5 || parts[0] !== "enc" || parts[1] !== "v1") {
+    throw new Error("Unsupported encrypted provider credential format in owner storage.");
+  }
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(parts[2], "base64"));
+    decipher.setAuthTag(Buffer.from(parts[3], "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(parts[4], "base64")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new Error("Could not decrypt the provider credential. Check KHAN_CREDENTIALS_KEY; do not delete owner storage.");
+  }
+}
+
 export class OwnerWorkspace {
   private state: OwnerState;
   private readonly file: string;
   private active = false;
+  private readonly credentialsKey: Buffer | undefined;
   constructor(readonly directory: string, private readonly modelFactory = (apiKey: string, model: string) => new ModelClient({ apiKey, model, baseUrl: DEFAULT_MODEL_BASE_URL, timeoutMs: 180000 })) {
+    this.credentialsKey = credentialsKeyFromEnv();
     mkdirSync(directory, { recursive: true });
     this.file = join(directory, "owner.json");
     this.state = existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : {
       projects: [], model: { apiKey: process.env.NVIDIA_API_KEY ?? "", model: process.env.KHAN_MODEL ?? DEFAULT_MODEL, enabled: false, dailyLimit: 20, estimatedCostPerCall: null },
       usage: { day: this.day(), calls: 0, failures: 0, estimatedCost: 0 }
     };
-    if (!Array.isArray(this.state.projects) || !this.state.model || !this.state.usage) throw new Error("Invalid owner storage; restore a valid backup before startup.");
+    if (!Array.isArray(this.state.projects) || !this.state.model || !this.state.usage || typeof this.state.model.apiKey !== "string") throw new Error("Invalid owner storage; restore a valid backup before startup.");
+    if (this.state.model.apiKey.startsWith("enc:v1:")) {
+      if (!this.credentialsKey) throw new Error("KHAN_CREDENTIALS_KEY is required to read the encrypted provider credential. Restore the same key; do not delete owner storage.");
+      this.state.model.apiKey = decryptCredential(this.state.model.apiKey, this.credentialsKey);
+    } else if (this.state.model.apiKey && this.credentialsKey) {
+      // Migrate an existing plaintext key on first write while preserving the in-memory plaintext used by ModelClient.
+      this.save();
+    }
   }
   private day() { return new Date().toISOString().slice(0, 10); }
   private save() {
     const temporary = this.file + ".tmp";
-    writeFileSync(temporary, JSON.stringify(this.state), { mode: 0o600 });
+    const persisted = structuredClone(this.state);
+    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);
+    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
     renameSync(temporary, this.file);
   }
   private resetDay() {

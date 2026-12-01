@@ -111,7 +111,7 @@ test("private owner projects and task reports are restored when the online serve
   const stop = async (server: ReturnType<typeof createOnlineServer>) => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); };
   let running = await start();
   try {
-    const project = await (await fetch(running.base + "/owner-api/projects", { method: "POST", headers, body: JSON.stringify({ name: "Retained project" }) })).json() as { id: string };
+    const project = await (await fetch(running.base + "/owner-api/projects", { method: "POST", headers: { ...headers, Origin: running.base }, body: JSON.stringify({ name: "Retained project" }) })).json() as { id: string };
     const created = await (await fetch(running.base + "/v1/tasks", { method: "POST", headers, body: JSON.stringify({ goal: "Analyze my private project" }) })).json() as { task: { id: string } };
     await (await fetch(running.base + `/v1/tasks/${created.task.id}/events`, { headers: { ...headers, Accept: "text/event-stream" } })).text();
     await stop(running.server); running = await start();
@@ -163,7 +163,7 @@ test("public demo opens without credentials but blocks settings, automation and 
     assert.equal((await fetch(base + "/owner")).status, 401);
     assert.equal((await fetch(base + "/owner-api/overview")).status, 401);
     assert.equal((await fetch(base + "/owner", { headers })).status, 200);
-    const projectResponse = await fetch(base + "/owner-api/projects", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ name: "Owner-only project" }) });
+    const projectResponse = await fetch(base + "/owner-api/projects", { method: "POST", headers: { ...headers, Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ name: "Owner-only project" }) });
     assert.equal(projectResponse.status, 201);
     const project = await projectResponse.json() as { id: string };
     assert.equal((await fetch(base + "/owner-api/projects/" + project.id)).status, 401);
