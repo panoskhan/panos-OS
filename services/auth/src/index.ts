@@ -108,7 +108,7 @@ export function bearerToken(header: string | undefined): string | undefined {
 
 /**
  * Role policy for the HTTP API. Reader keys are strictly read-only. Operator keys may
- * create and cancel their own operational work, but cannot approve/reject gated work,
+ * create operational work, but cannot cancel or approve/reject gated work,
  * change model settings, or administer scheduled/background resources.
  */
 export function roleAllows(role: ApiRole, method: string, pathname: string): boolean {
