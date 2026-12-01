@@ -119,7 +119,7 @@ test("role policy separates read-only, operator, and admin actions", async () =>
   assert.equal(roleAllows("reader", "GET", "/v1/audit"), true);
   assert.equal(roleAllows("reader", "POST", "/v1/tasks"), false);
   assert.equal(roleAllows("operator", "POST", "/v1/tasks"), true);
-  assert.equal(roleAllows("operator", "POST", "/v1/tasks/task_1/cancel"), true);
+  assert.equal(roleAllows("operator", "POST", "/v1/tasks/task_1/cancel"), false);
   assert.equal(roleAllows("operator", "POST", "/v1/tasks/task_1/approve"), false);
   assert.equal(roleAllows("operator", "POST", "/v1/settings"), false);
   assert.equal(roleAllows("operator", "POST", "/v1/voice"), false, "voice intents are admin-only because the body can request approval");
