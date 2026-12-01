@@ -106,12 +106,19 @@ test("the Bearer token is read from the Authorization header", () => {
 });
 
 
-test("explicit roles are parsed while legacy colon-containing keys remain compatible", () => {
-  const auth = ApiKeyAuth.parse("owner:admin:owner-secret,worker:operator:worker-secret,reporter:reader:reader-secret,legacy:secret:with:colons");
+test("explicit roles use an unambiguous syntax and every legacy colon-containing key keeps its exact meaning", () => {
+  const auth = ApiKeyAuth.parse("owner@admin:owner-secret,worker@operator:worker-secret,reporter@reader:reader-secret,legacy:secret:with:colons");
   assert.deepEqual(auth.authenticate("owner-secret"), { name: "owner", role: "admin" });
   assert.deepEqual(auth.authenticate("worker-secret"), { name: "worker", role: "operator" });
   assert.deepEqual(auth.authenticate("reader-secret"), { name: "reporter", role: "reader" });
   assert.deepEqual(auth.authenticate("secret:with:colons"), { name: "legacy", role: "admin" });
+
+  const legacyRolePrefixed = ApiKeyAuth.parse("svc:admin:legacy-admin,job:operator:legacy-operator,report:reader:legacy-reader");
+  assert.deepEqual(legacyRolePrefixed.authenticate("admin:legacy-admin"), { name: "svc", role: "admin" });
+  assert.deepEqual(legacyRolePrefixed.authenticate("operator:legacy-operator"), { name: "job", role: "admin" });
+  assert.deepEqual(legacyRolePrefixed.authenticate("reader:legacy-reader"), { name: "report", role: "admin" });
+  assert.equal(legacyRolePrefixed.authenticate("legacy-admin"), null);
+  assert.throws(() => ApiKeyAuth.parse("worker@superuser:key"), AuthConfigError, "unknown explicit roles fail closed");
 });
 
 test("role policy separates read-only, operator, and admin actions", async () => {
