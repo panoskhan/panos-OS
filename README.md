@@ -118,8 +118,8 @@ python jarvis_bridge.py --listen  # one utterance per line on stdin
 API-key authentication, **off by default** for local development.
 
 - **Configure keys:** `KHAN_API_KEYS` accepts comma-separated `name:key` (legacy, admin role) or
-  `name:role:key` entries. Example:
-  `KHAN_API_KEYS=owner:admin:replace-with-secret,automation:operator:replace-with-secret,reporting:reader:replace-with-secret`.
+  `name@role:key` entries. Example:
+  `KHAN_API_KEYS=owner@admin:replace-with-secret,automation@operator:replace-with-secret,reporting@reader:replace-with-secret`.
   Roles are `admin`, `operator`, and `reader`. Keys may contain colons; whitespace is not allowed.
 - **Use it:** send `Authorization: Bearer <key>` on every request.
 - **Roles:** `admin` can use every API route. `operator` can create tasks and read data; it cannot cancel or approve/reject tasks, change model settings, or administer background resources. `reader` can only use
@@ -194,7 +194,7 @@ uses it yet, which never counts as degraded).
 |---|---|---|
 | `API_PORT` | API port | `3001` |
 | `API_CORS_ORIGINS` | Browser origins allowed to call the API (comma-separated) | the Vite dev server |
-| `KHAN_API_KEYS` | `name:key` (legacy admin) or `name:role:key` API credentials; unset means auth is off | unset |
+| `KHAN_API_KEYS` | `name:key` (legacy admin) or `name@role:key` API credentials; unset means auth is off | unset |
 | `KHAN_RATE_LIMIT_TASKS` / `_READ` / `_AUDIT` | Requests per minute; `0` disables | `10` / `60` / `20` |
 | `KHAN_AUDIT_FILE` | Audit log path | `data/audit.jsonl` |
 | `KHAN_TASKS_FILE` | Where tasks are kept between restarts | `data/tasks.json` |
