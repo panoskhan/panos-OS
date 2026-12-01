@@ -6,7 +6,7 @@ The owner-only dashboard is available at `/ecosystem` after signing in to the ho
 
 The collector reads public repositories owned by the configured GitHub account (`panoskhan`) through the unauthenticated GitHub REST API. It does not read private repositories, write to GitHub, create issues, change settings, or require a GitHub token.
 
-For each public repository it stores the repository name and URL, description, stars, forks, watchers, open issues, primary language, fork/archive status, timestamps, default branch, and SPDX license identifier. The dashboard aggregates repository count, original/fork counts, stars, forks, watchers, open issues, and language distribution.
+For each public repository it stores the repository name and URL, description, stars, forks, watch subscriptions, open issues, primary language, fork/archive status, timestamps, default branch, and SPDX license identifier. The dashboard aggregates repository count, original/fork counts, stars, forks, watchers, open issues, and language distribution.
 
 A refresh is manual. One snapshot per UTC day is retained for up to 90 days. The current snapshot and history are written atomically to `ecosystem-metrics.json` in the same data directory used by the owner workspace. File permissions are set to owner-only where supported.
 
