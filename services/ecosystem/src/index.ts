@@ -28,7 +28,7 @@ export interface EcosystemSnapshot {
   forkRepositoryCount: number;
   stars: number;
   forks: number;
-  watchers: number;
+  watchSubscriptions: number;
   openIssues: number;
   languages: Array<{ name: string; repositories: number }>;
   repositories: EcosystemRepository[];
