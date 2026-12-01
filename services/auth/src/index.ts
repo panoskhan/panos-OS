@@ -117,7 +117,6 @@ export function roleAllows(role: ApiRole, method: string, pathname: string): boo
   if (["GET", "HEAD", "OPTIONS"].includes(verb)) return true;
   if (role === "reader") return false;
   if (verb === "POST" && pathname === "/v1/tasks") return true;
-  if (verb === "POST" && pathname === "/v1/voice") return true;
   if (verb === "POST" && /^\/v1\/tasks\/[^/]+\/cancel$/.test(pathname)) return true;
   return false;
 }
