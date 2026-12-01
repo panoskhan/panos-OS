@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -9,7 +9,7 @@ function repo(name: string, overrides: Record<string, unknown> = {}) {
   return {
     name, full_name: `panoskhan/${name}`, html_url: `https://github.com/panoskhan/${name}`,
     description: null, stargazers_count: 10, forks_count: 2, watchers_count: 10,
-    open_issues_count: 1, subscribers_count: 4, language: "TypeScript", fork: false, archived: false,
+    open_issues_count: 1, language: "TypeScript", fork: false, archived: false,
     created_at: "2025-01-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
     pushed_at: "2026-12-01T00:00:00Z", default_branch: "main", license: { spdx_id: "MIT" },
     ...overrides
@@ -28,7 +28,6 @@ test("collects public owned repositories, aggregates evidence and persists a dai
     assert.equal(snapshot.forkRepositoryCount, 1);
     assert.equal(snapshot.stars, 15);
     assert.equal(snapshot.forks, 4);
-    assert.equal(snapshot.watchSubscriptions, 8);
     assert.equal(snapshot.coverage.complete, true);
     assert.equal(metrics.read().history.length, 1);
     assert.equal(new EcosystemMetrics(directory).read().current?.repositoryCount, 2);
@@ -64,5 +63,38 @@ test("does not claim full coverage when the safety pagination cap is reached", a
     assert.equal(snapshot.repositoryCount, 1000);
     assert.equal(snapshot.coverage.complete, false);
     assert.match(snapshot.coverage.note, /lower bounds/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("retains snapshots by a 90-day calendar window, not by snapshot count", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "panos-ecosystem-retention-"));
+  try {
+    const old = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000).toISOString();
+    const recent = new Date(Date.now() - 80 * 24 * 60 * 60 * 1000).toISOString();
+    writeFileSync(join(directory, "ecosystem-metrics.json"), JSON.stringify({
+      version: 1, current: null, history: [
+        { capturedAt: old }, { capturedAt: recent }
+      ]
+    }));
+    const metrics = new EcosystemMetrics(directory, "panoskhan", async () =>
+      new Response("[]", { status: 200 }));
+    assert.equal(metrics.read().history.length, 1);
+    assert.equal(metrics.read().history[0].capturedAt, recent);
+    await metrics.refresh();
+    const history = metrics.read().history;
+    assert.equal(history.length, 2);
+    assert.ok(history.every(item => Date.parse(item.capturedAt) >= Date.now() - 90 * 24 * 60 * 60 * 1000));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("does not publish an in-memory snapshot when atomic persistence fails", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "panos-ecosystem-save-failure-"));
+  try {
+    const blocked = join(directory, "blocked");
+    mkdirSync(join(blocked, "ecosystem-metrics.json"), { recursive: true });
+    const metrics = new EcosystemMetrics(blocked, "panoskhan", async () =>
+      new Response(JSON.stringify([repo("unsaved")]), { status: 200 }));
+    await assert.rejects(metrics.refresh());
+    assert.equal(metrics.read().current, null);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
