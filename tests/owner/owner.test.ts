@@ -190,3 +190,31 @@ test("HTTP uploads preserve Greek text when UTF-8 characters cross incoming chun
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test("provider credentials are AES-256-GCM encrypted at rest and require the same deployment key", () => {
+  const directory = mkdtempSync(join(tmpdir(), "panos-encrypted-owner-"));
+  const previous = process.env.KHAN_CREDENTIALS_KEY;
+  const encryptionKey = "a".repeat(64);
+  try {
+    process.env.KHAN_CREDENTIALS_KEY = encryptionKey;
+    const owner = new OwnerWorkspace(directory);
+    owner.configure({ apiKey: "provider-secret-never-on-disk", enabled: true });
+    const raw = readFileSync(join(directory, "owner.json"), "utf8");
+    assert.equal(raw.includes("provider-secret-never-on-disk"), false);
+    assert.match(raw, /enc:v1:/);
+
+    const restarted = new OwnerWorkspace(directory);
+    assert.equal(restarted.overview().model.configured, true);
+    assert.equal(JSON.stringify(restarted.overview()).includes("provider-secret-never-on-disk"), false);
+
+    process.env.KHAN_CREDENTIALS_KEY = "b".repeat(64);
+    assert.throws(() => new OwnerWorkspace(directory), /Could not decrypt the provider credential/);
+    delete process.env.KHAN_CREDENTIALS_KEY;
+    assert.throws(() => new OwnerWorkspace(directory), /KHAN_CREDENTIALS_KEY is required/);
+  } finally {
+    if (previous === undefined) delete process.env.KHAN_CREDENTIALS_KEY;
+    else process.env.KHAN_CREDENTIALS_KEY = previous;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
