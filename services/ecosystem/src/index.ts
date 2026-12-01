@@ -8,7 +8,7 @@ export interface EcosystemRepository {
   description: string | null;
   stars: number;
   forks: number;
-  watchers: number;
+  watchSubscriptions: number;
   openIssues: number;
   language: string | null;
   isFork: boolean;
@@ -56,6 +56,7 @@ interface GitHubRepository {
   stargazers_count: number;
   forks_count: number;
   watchers_count: number;
+  subscribers_count: number;
   open_issues_count: number;
   language: string | null;
   fork: boolean;
@@ -152,7 +153,7 @@ export class EcosystemMetrics {
         repositories.push({
           name: repo.name, fullName: repo.full_name, url: repo.html_url, description: repo.description,
           stars: Number(repo.stargazers_count) || 0, forks: Number(repo.forks_count) || 0,
-          watchers: Number(repo.watchers_count) || 0, openIssues: Number(repo.open_issues_count) || 0,
+          watchSubscriptions: Number(repo.subscribers_count) || 0, openIssues: Number(repo.open_issues_count) || 0,
           language: repo.language, isFork: Boolean(repo.fork), archived: Boolean(repo.archived),
           createdAt: repo.created_at, updatedAt: repo.updated_at, pushedAt: repo.pushed_at,
           defaultBranch: repo.default_branch, license: repo.license?.spdx_id ?? null
@@ -169,7 +170,7 @@ export class EcosystemMetrics {
       originalRepositoryCount: originals.length, forkRepositoryCount: repositories.length - originals.length,
       stars: repositories.reduce((sum, repo) => sum + repo.stars, 0),
       forks: repositories.reduce((sum, repo) => sum + repo.forks, 0),
-      watchers: repositories.reduce((sum, repo) => sum + repo.watchers, 0),
+      watchSubscriptions: repositories.reduce((sum, repo) => sum + repo.watchSubscriptions, 0),
       openIssues: repositories.reduce((sum, repo) => sum + repo.openIssues, 0),
       languages: [...languageCounts].map(([name, count]) => ({ name, repositories: count })).sort((a, b) => b.repositories - a.repositories),
       repositories: repositories.sort((a, b) => b.stars - a.stars),
