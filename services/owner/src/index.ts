@@ -49,19 +49,29 @@ export class OwnerWorkspace {
   private state: OwnerState;
   private readonly file: string;
   private active = false;
+  private readonly credentialsKey: Buffer | undefined;
   constructor(readonly directory: string, private readonly modelFactory = (apiKey: string, model: string) => new ModelClient({ apiKey, model, baseUrl: DEFAULT_MODEL_BASE_URL, timeoutMs: 180000 })) {
+    this.credentialsKey = credentialsKeyFromEnv();
     mkdirSync(directory, { recursive: true });
     this.file = join(directory, "owner.json");
     this.state = existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : {
       projects: [], model: { apiKey: process.env.NVIDIA_API_KEY ?? "", model: process.env.KHAN_MODEL ?? DEFAULT_MODEL, enabled: false, dailyLimit: 20, estimatedCostPerCall: null },
       usage: { day: this.day(), calls: 0, failures: 0, estimatedCost: 0 }
     };
-    if (!Array.isArray(this.state.projects) || !this.state.model || !this.state.usage) throw new Error("Invalid owner storage; restore a valid backup before startup.");
+    if (!Array.isArray(this.state.projects) || !this.state.model || !this.state.usage || typeof this.state.model.apiKey !== "string") throw new Error("Invalid owner storage; restore a valid backup before startup.");
+    if (this.state.model.apiKey.startsWith("enc:v1:")) {
+      if (!this.credentialsKey) throw new Error("KHAN_CREDENTIALS_KEY is required to read the encrypted provider credential. Restore the same key; do not delete owner storage.");
+      this.state.model.apiKey = decryptCredential(this.state.model.apiKey, this.credentialsKey);
+    } else if (this.state.model.apiKey && this.credentialsKey) {
+      // Migrate an existing plaintext key on first write while preserving the in-memory plaintext used by ModelClient.
+      this.save();
+    }
   }
   private day() { return new Date().toISOString().slice(0, 10); }
   private save() {
     const temporary = this.file + ".tmp";
-    const persisted = structuredClone(this.state);\n    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);\n    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
+    const persisted = structuredClone(this.state);
+    if (persisted.model.apiKey && this.credentialsKey) persisted.model.apiKey = encryptCredential(persisted.model.apiKey, this.credentialsKey);\n    writeFileSync(temporary, JSON.stringify(persisted), { mode: 0o600 });
     renameSync(temporary, this.file);
   }
   private resetDay() {
