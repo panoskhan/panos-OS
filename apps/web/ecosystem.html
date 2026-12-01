@@ -10,7 +10,7 @@
 <div class="stat"><span>Public repositories</span><strong id="repos">—</strong></div>
 <div class="stat"><span>Stars across repositories</span><strong id="stars">—</strong></div>
 <div class="stat"><span>Forks across repositories</span><strong id="forks">—</strong></div>
-<div class="stat"><span>Watchers across repositories</span><strong id="watchers">—</strong></div>
+<div class="stat"><span>Watch subscriptions</span><strong id="watchers">—</strong></div>
 </div>
 <div class="grid">
 <section><h2>Repository portfolio</h2><div id="portfolio" class="muted">No snapshot yet.</div></section>
@@ -29,7 +29,7 @@ function render(data){
  const s=data.current,history=data.history||[];
  if(!s){$('status').textContent='No metrics snapshot exists yet. Select “Refresh from GitHub” to collect public repository metadata.';return}
  $('status').textContent='Last collected '+new Date(s.capturedAt).toLocaleString()+' · '+s.source+' · '+(s.rateLimit.remaining===null?'Rate-limit status unavailable':s.rateLimit.remaining+' API requests remaining');
- $('repos').textContent=fmt(s.repositoryCount);$('stars').textContent=fmt(s.stars);$('forks').textContent=fmt(s.forks);$('watchers').textContent=fmt(s.watchers);
+ $('repos').textContent=fmt(s.repositoryCount);$('stars').textContent=fmt(s.stars);$('forks').textContent=fmt(s.forks);$('watchers').textContent=fmt(s.watchSubscriptions);
  $('portfolio').replaceChildren();
  for(const [label,value] of [['Original repositories',s.originalRepositoryCount],['Forked repositories',s.forkRepositoryCount],['Open issues (sum)',s.openIssues],['Account',s.account]]){const row=node('p',label+': '+(typeof value==='number'?fmt(value):value));$('portfolio').append(row)}
  $('languages').replaceChildren();
