@@ -248,8 +248,8 @@ long-term data direction (PostgreSQL, pgvector, Redis) is in `docs/ARCHITECTURE.
 - **Tasks are kept in `data/tasks.json`,** rewritten whole after every event (fine for one local server, not for
   thousands of tasks). A task that was mid-execution when the server stopped is marked failed ("interrupted"); one
   waiting for approval can still be approved after a restart. There is no cleanup of old tasks.
-- **Keys have no roles** and there is no key rotation or revocation short of restarting with a new `KHAN_API_KEYS`.
-  Failed logins are rate limited but not written to the audit log.
+- **API key rotation/revocation still requires configuration replacement and a restart.** Short-lived scoped event-stream tickets and per-key expiry are not implemented yet. Failed logins are rate limited but not written to the audit log.
+- **Hosted owner provider-key encryption requires `KHAN_CREDENTIALS_KEY`.** Generate 32 random bytes (for example `openssl rand -hex 32`) and store the 64-character hex value as a deployment secret. Existing plaintext owner keys are migrated on the next owner-state write when this variable is configured. Encrypted owner data cannot be recovered if this key is lost; keep it separately from filesystem backups. If unset, legacy plaintext persistence remains for backward compatibility.
 - **No TLS.** The API speaks plain HTTP on localhost. `?token=` puts the key in a URL, so do not expose the API beyond
   localhost without a TLS-terminating proxy that does not log query strings.
 - **Audit log limits:** the hash chain cannot detect entries cut off the very end (that needs the latest hash kept
