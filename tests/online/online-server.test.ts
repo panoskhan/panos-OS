@@ -24,6 +24,13 @@ test("owner mutations require a same-origin browser request", async () => {
   const payload = JSON.stringify({ enabled: false });
 
   try {
+    const missingBothHeaders = await fetch(`${base}/owner-api/model`, {
+      method: "PUT",
+      headers: { authorization, "content-type": "application/json" },
+      body: payload
+    });
+    assert.equal(missingBothHeaders.status, 403, "owner mutations without Origin must fail closed");
+
     const crossSiteWithoutOrigin = await fetch(`${base}/owner-api/model`, {
       method: "PUT",
       headers: { authorization, "sec-fetch-site": "cross-site", "content-type": "application/json" },
